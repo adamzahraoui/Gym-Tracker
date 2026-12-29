@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { WorkoutForm } from './components/WorkoutForm.tsx';
 import { History } from './components/History.tsx';
+import { ExerciseInsights } from './components/ExerciseInsights.tsx';
 import { Summary } from './components/Summary.tsx';
-import { createWorkout, type Workout, type WorkoutDraft } from './domain/workout.ts';
+import { createWorkout, repeatWorkout, type Workout, type WorkoutDraft } from './domain/workout.ts';
 import { exportBackup, importBackup, loadWorkouts, mergeWorkouts, saveWorkouts } from './domain/storage.ts';
 
 function initialState() {
@@ -13,7 +14,9 @@ function initialState() {
 export default function App() {
   const [state, setState] = useState(initialState);
   const [editing, setEditing] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<{ draft: WorkoutDraft; revision: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const repeatRevision = useRef(0);
   const active = state.workouts.find(w => w.id === editing);
   function persist(next: Workout[], notice: string) {
     try { saveWorkouts(localStorage, next); setState({ workouts: next, blocked: false, notice }); return true; }
@@ -24,8 +27,16 @@ export default function App() {
       const workout = createWorkout(draft, active?.id ?? crypto.randomUUID());
       const next = active ? state.workouts.map(w => w.id === active.id ? workout : w) : [...state.workouts, workout];
       if (!persist(next, active ? 'Workout updated.' : 'Workout added.')) return false;
-      setEditing(null); return true;
+      setEditing(null); setRepeat(null); return true;
     } catch (error) { setState(prev => ({ ...prev, notice: error instanceof Error ? error.message : 'Could not add workout.' })); return false; }
+  }
+  function cancelDraft() { setEditing(null); setRepeat(null); }
+  function edit(id: string) { setRepeat(null); setEditing(id); }
+  function duplicate(id: string) {
+    const original = state.workouts.find(w => w.id === id);
+    if (!original) return;
+    setEditing(null);
+    setRepeat({ draft: repeatWorkout(original), revision: ++repeatRevision.current });
   }
   function remove(id: string) {
     if (!window.confirm('Delete this workout?')) return;
@@ -57,8 +68,9 @@ export default function App() {
     <Summary workouts={state.workouts} />
     {state.blocked ? <section className="panel"><h2>Local storage recovery</h2><p>Import a backup or explicitly reset the unreadable log to continue.</p>
       <button type="button" className="danger" onClick={() => { if (window.confirm('Discard unreadable local data?')) persist([], 'Local log reset.'); }}>Reset local log</button></section> :
-      <div className="workspace"><WorkoutForm key={active?.id ?? 'new'} initial={active} onSave={save} onCancel={() => setEditing(null)} />
-        <History workouts={state.workouts} onEdit={setEditing} onDelete={remove} /></div>}
+      <div className="workspace"><WorkoutForm key={active ? `edit-${active.id}` : repeat ? `repeat-${repeat.revision}` : 'new'} initial={active ?? repeat?.draft} mode={active ? 'edit' : repeat ? 'repeat' : 'new'} onSave={save} onCancel={cancelDraft} />
+        <History workouts={state.workouts} onEdit={edit} onDelete={remove} onRepeat={duplicate} /></div>}
+    {!state.blocked && <ExerciseInsights workouts={state.workouts} />}
     <footer>Local-first · No sign-in required · Training volume = sets × reps × weight</footer>
   </main>;
 }

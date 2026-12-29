@@ -20,3 +20,22 @@ test('searches title or notes and applies the date filter', () => {
   assert.deepEqual(filterWorkouts([b,a],'bench',false,now),[a,b]);
   assert.deepEqual(filterWorkouts([a],'squat',false,now),[]);
 });
+
+test('supports rolling thirty- and ninety-day windows without future records', () => {
+  const future = { ...a, id: 'future', date: '2026-12-28' };
+  const monthEdge = { ...a, id: 'edge', date: '2026-11-28' };
+  const older = { ...a, id: 'old', date: '2026-10-01' };
+  const all = [future, monthEdge, older, a];
+  assert.deepEqual(filterWorkouts(all, '', 'month', now), [a, monthEdge]);
+  assert.deepEqual(filterWorkouts(all, '', 'quarter', now), [a, monthEdge, older]);
+  assert.equal(filterWorkouts(all, '', 'all', now).length, 4);
+});
+test('sorts matching records by date, logged weight or total volume', () => {
+  const heavy = { ...a, id: 'heavy', date: '2026-12-24', weight: 80, sets: 1 };
+  const highVolume = { ...a, id: 'volume', date: '2026-12-26', weight: 45, sets: 8 };
+  const list = [a, heavy, highVolume];
+  assert.deepEqual(filterWorkouts(list, '', 'all', now, 'oldest'), [heavy, highVolume, a]);
+  assert.deepEqual(filterWorkouts(list, '', 'all', now, 'weight'), [heavy, a, highVolume]);
+  assert.deepEqual(filterWorkouts(list, '', 'all', now, 'volume'), [highVolume, a, heavy]);
+  assert.deepEqual(list, [a, heavy, highVolume]);
+});

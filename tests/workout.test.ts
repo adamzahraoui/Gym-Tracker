@@ -21,3 +21,12 @@ test('rejects blank exercises and oversized notes', () => {
   assert.throws(() => createWorkout({ ...draft, exercise: '  ' }, 'a'));
   assert.throws(() => createWorkout({ ...draft, notes: 'x'.repeat(241) }, 'a'));
 });
+
+test('repeating a workout creates an editable new-day draft without copying identity or notes', async () => {
+  const { repeatWorkout } = await import('../src/domain/workout.ts');
+  const original = { id: 'original', date: '2026-12-28', exercise: 'Deadlift', sets: 3, reps: 5, weight: 100, notes: 'Old note' };
+  const repeated = repeatWorkout(original, '2026-12-29');
+  assert.deepEqual(repeated, { date: '2026-12-29', exercise: 'Deadlift', sets: 3, reps: 5, weight: 100, notes: '' });
+  repeated.weight = 105;
+  assert.equal(original.weight, 100);
+});
