@@ -49,3 +49,9 @@ export function createWorkout(draft: WorkoutDraft, id: string): Workout {
 export function volume(workout: Workout): number {
   return workout.sets * workout.reps * workout.weight;
 }
+
+/** Copies logged working values into a new, editable draft for today. Notes are not carried over. */
+export function repeatWorkout(workout: Workout, today = localDate()): WorkoutDraft {
+  return { exercise: workout.exercise, date: today, sets: workout.sets,
+    reps: workout.reps, weight: workout.weight, notes: '' };
+}
